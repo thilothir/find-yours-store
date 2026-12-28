@@ -2,6 +2,11 @@
 
 This project boilerplate is for Edge Delivery Services projects that integrate with Adobe Commerce.
 
+## Project URLs
+
+- Preview: https://main--find-yours-store--thilothir.aem.page/
+- Live: https://main--find-yours-store--thilothir.aem.live/
+
 ## Documentation
 
 Before using the boilerplate, we recommend you to go through the documentation on <https://experienceleague.adobe.com/developer/commerce/storefront/> and more specifically:
