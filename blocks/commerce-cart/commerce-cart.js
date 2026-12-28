@@ -42,6 +42,134 @@ import {
 
 const FREE_SHIPPING_THRESHOLD = 50;
 
+const parseCurrency = (text) => {
+  const value = text?.match(/-?\d[\d,.]*(?:\.\d+)?/)?.[0];
+  return value ? Number(value.replace(/,/g, '')) : null;
+};
+
+const findSummaryRow = (container, label) => {
+  const labelElements = [...container.querySelectorAll('*')]
+    .filter((element) => (
+      element.children.length === 0
+      && (
+        element.textContent?.trim() === label
+        || (label === 'Estimated Shipping'
+          && element.textContent?.trim().startsWith(label))
+      )
+    ));
+
+  return labelElements.map((labelElement) => {
+    let candidate = labelElement;
+    while (candidate?.parentElement && container.contains(candidate)) {
+      const amounts = [...candidate.querySelectorAll('*')].filter((element) => (
+        element.children.length === 0
+        && parseCurrency(element.textContent) !== null
+        && /^[€$£]\s*-?[\d,.]+(?:\.\d+)?$/.test(element.textContent?.trim() || '')
+      ));
+      if (candidate.textContent?.includes(label) && amounts.length > 0) {
+        return candidate;
+      }
+      candidate = candidate.parentElement;
+    }
+    return null;
+  }).find(Boolean) || null;
+};
+
+const findAmountElement = (row) => [...row.querySelectorAll('*')]
+  .filter((element) => {
+    if (element.children.length !== 0) return false;
+    const text = element.textContent?.trim() || '';
+    return /^[€$£]\s*-?[\d,.]+(?:\.\d+)?$/.test(text)
+      || /^-?[\d,.]+(?:\.\d+)?\s*[€$£]$/.test(text);
+  })
+  .at(-1);
+
+const findShippingDisplayElement = (row) => {
+  if (!row) return null;
+  const amountElement = findAmountElement(row);
+  if (amountElement) return amountElement;
+
+  return [...row.querySelectorAll('*')]
+    .find((element) => (
+      element.children.length === 0
+      && element.textContent?.trim() === 'Free'
+    )) || null;
+};
+
+const applyFreeShippingToCartSummary = ($summary, cartData) => {
+  const subtotalFromData = cartData?.subtotal?.excludingTax?.value
+    ?? cartData?.subtotal?.includingTax?.value;
+  const subtotalRow = findSummaryRow($summary, 'Subtotal');
+  const subtotalAmountElement = subtotalRow ? findAmountElement(subtotalRow) : null;
+  const subtotalText = subtotalAmountElement?.textContent;
+  const domSubtotal = parseCurrency(subtotalText);
+  let subtotal = domSubtotal;
+  if (subtotal === null
+    && subtotalFromData !== undefined
+    && subtotalFromData !== null
+    && Number.isFinite(Number(subtotalFromData))) {
+    subtotal = Number(subtotalFromData);
+  }
+  const qualifies = subtotal !== null && subtotal >= FREE_SHIPPING_THRESHOLD;
+
+  const shippingRow = $summary.querySelector('.cart-order-summary__shipping');
+  const totalRow = $summary.querySelector('.cart-order-summary__total');
+  const shippingAmountElement = findShippingDisplayElement(shippingRow);
+  const totalAmountElement = totalRow ? findAmountElement(totalRow) : null;
+
+  if (!qualifies) {
+    if (
+      $summary.dataset.freeShippingOriginal
+      && shippingAmountElement?.textContent === 'Free'
+    ) {
+      shippingAmountElement.textContent = $summary.dataset.freeShippingOriginal;
+      delete $summary.dataset.freeShippingOriginal;
+    }
+    if (
+      $summary.dataset.freeShippingTotalOriginal
+      && totalAmountElement
+      && $summary.dataset.freeShippingAdjustedTotal
+      && parseCurrency(totalAmountElement.textContent)
+        === parseCurrency($summary.dataset.freeShippingAdjustedTotal)
+    ) {
+      totalAmountElement.textContent = $summary.dataset.freeShippingTotalOriginal;
+      delete $summary.dataset.freeShippingTotalOriginal;
+      delete $summary.dataset.freeShippingAdjustedTotal;
+    }
+    if (shippingAmountElement?.textContent !== 'Free') {
+      delete $summary.dataset.freeShippingOriginal;
+    }
+    if (
+      totalAmountElement
+      && parseCurrency(totalAmountElement.textContent)
+        !== parseCurrency($summary.dataset.freeShippingAdjustedTotal)
+    ) {
+      delete $summary.dataset.freeShippingTotalOriginal;
+      delete $summary.dataset.freeShippingAdjustedTotal;
+    }
+    return;
+  }
+
+  if (shippingAmountElement) {
+    const shippingAmount = parseCurrency(shippingAmountElement.textContent);
+    if (shippingAmountElement.textContent !== 'Free' && shippingAmount !== null) {
+      $summary.dataset.freeShippingOriginal = shippingAmountElement.textContent;
+      shippingAmountElement.textContent = 'Free';
+
+      if (totalAmountElement) {
+        const totalAmount = parseCurrency(totalAmountElement.textContent);
+        if (totalAmount !== null) {
+          const currencySymbol = totalAmountElement.textContent.match(/[€$£]/)?.[0] || '$';
+          $summary.dataset.freeShippingTotalOriginal = totalAmountElement.textContent;
+          const adjustedTotal = Math.max(0, totalAmount - shippingAmount).toFixed(2);
+          $summary.dataset.freeShippingAdjustedTotal = `${currencySymbol}${adjustedTotal}`;
+          totalAmountElement.textContent = `${currencySymbol}${adjustedTotal}`;
+        }
+      }
+    }
+  }
+};
+
 export default async function decorate(block) {
   // Configuration
   const {
@@ -320,6 +448,7 @@ export default async function decorate(block) {
 
       const subtotal = cartData?.subtotal?.excludingTax?.value ?? 0;
       shippingMessage.classList.toggle('cart__shipping-message--unlocked', subtotal >= FREE_SHIPPING_THRESHOLD);
+      applyFreeShippingToCartSummary($summary, cartData);
 
       const isEmpty = !cartData || cartData.totalQuantity < 1;
       $giftOptions.style.display = isEmpty ? 'none' : '';
@@ -331,6 +460,25 @@ export default async function decorate(block) {
       }
     },
     { eager: true },
+  );
+
+  let summaryUpdatePending = false;
+  const updateFreeShippingSummary = () => {
+    if (summaryUpdatePending) return;
+    summaryUpdatePending = true;
+    requestAnimationFrame(() => {
+      summaryUpdatePending = false;
+      applyFreeShippingToCartSummary(
+        $summary,
+        events.lastPayload('cart/data') || Cart.getCartDataFromCache(),
+      );
+    });
+  };
+
+  const summaryObserver = new MutationObserver(updateFreeShippingSummary);
+  summaryObserver.observe(
+    $summary,
+    { childList: true, subtree: true, characterData: true },
   );
 
   events.on('wishlist/alert', ({ action, item }) => {

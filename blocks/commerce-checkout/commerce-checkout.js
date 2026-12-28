@@ -78,6 +78,88 @@ import { renderCheckoutSuccess, preloadCheckoutSuccess } from '../commerce-check
 
 preloadCheckoutSuccess();
 
+const FREE_SHIPPING_THRESHOLD = 50;
+
+const getCartSubtotal = (cartData) => (
+  cartData?.subtotal?.excludingTax?.value
+  ?? cartData?.subtotal?.includingTax?.value
+  ?? 0
+);
+
+const parseCurrency = (text) => {
+  const value = text?.match(/-?\d[\d,.]*(?:\.\d+)?/)?.[0];
+  return value ? Number(value.replace(/,/g, '')) : null;
+};
+
+const findSummaryRow = (container, label) => {
+  const labels = [...container.querySelectorAll('*')].filter(
+    (element) => element.children.length === 0 && element.textContent?.trim() === label,
+  );
+
+  return labels.map((labelElement) => {
+    let candidate = labelElement;
+    let found = null;
+    [0, 1, 2, 3, 4].some(() => {
+      if (!candidate?.parentElement) return true;
+      candidate = candidate.parentElement;
+      if (/[€$£]\s*-?\d|-\d/.test(candidate.textContent || '')) {
+        found = candidate;
+        return true;
+      }
+      return false;
+    });
+    return found;
+  }).find(Boolean) || null;
+};
+
+const findAmountElement = (row) => [...row.querySelectorAll('*')]
+  .filter((element) => (
+    element.children.length === 0
+    && /[€$£]\s*-?\d|-\d/.test(element.textContent || '')
+  ))
+  .at(-1);
+
+const applyFreeShippingToCheckout = ($orderSummary, $shippingMethods, cartData) => {
+  if (getCartSubtotal(cartData) < FREE_SHIPPING_THRESHOLD) return;
+
+  const shippingRow = findSummaryRow($orderSummary, 'Shipping');
+  const totalRow = findSummaryRow($orderSummary, 'Total');
+  const shippingAmountElement = shippingRow ? findAmountElement(shippingRow) : null;
+  const totalAmountElement = totalRow ? findAmountElement(totalRow) : null;
+
+  if (shippingAmountElement && !shippingAmountElement.dataset.freeShippingApplied) {
+    const shippingText = shippingAmountElement.textContent;
+    const shippingAmount = parseCurrency(shippingText);
+    const currencySymbol = shippingText.match(/[€$£]/)?.[0] || '$';
+
+    if (shippingAmount !== null) {
+      shippingAmountElement.dataset.freeShippingAmount = String(shippingAmount);
+      shippingAmountElement.dataset.freeShippingApplied = 'true';
+      shippingAmountElement.textContent = 'Free';
+
+      if (totalAmountElement && !totalAmountElement.dataset.freeShippingApplied) {
+        const totalAmount = parseCurrency(totalAmountElement.textContent);
+        if (totalAmount !== null) {
+          const adjustedTotal = Math.max(0, totalAmount - shippingAmount);
+          totalAmountElement.dataset.freeShippingApplied = 'true';
+          totalAmountElement.textContent = `${currencySymbol}${adjustedTotal.toFixed(2)}`;
+        }
+      }
+    }
+  }
+
+  $shippingMethods.querySelectorAll('*').forEach((element) => {
+    if (
+      element.children.length === 0
+      && /[€$£]\s*\d[\d,.]*|\d[\d,.]*\s*[€$£]/.test(element.textContent || '')
+      && !element.dataset.freeShippingApplied
+    ) {
+      element.dataset.freeShippingApplied = 'true';
+      element.textContent = 'Free';
+    }
+  });
+};
+
 function redirectToCartIfEmpty(cartData) {
   const isOrderPlaced = events.lastPayload('order/placed') !== undefined;
 
@@ -229,6 +311,28 @@ export default async function decorate(block) {
 
     renderGiftOptions($giftOptions),
   ]);
+
+  let freeShippingRenderPending = false;
+  const updateFreeShipping = (checkoutCartData = events.lastPayload('cart/data')) => {
+    if (freeShippingRenderPending) return;
+    freeShippingRenderPending = true;
+    requestAnimationFrame(() => {
+      freeShippingRenderPending = false;
+      applyFreeShippingToCheckout($orderSummary, $delivery, checkoutCartData);
+    });
+  };
+
+  events.on('cart/data', updateFreeShipping, { eager: true });
+
+  const freeShippingObserver = new MutationObserver(() => updateFreeShipping());
+  freeShippingObserver.observe(
+    $orderSummary,
+    { childList: true, subtree: true, characterData: true },
+  );
+  freeShippingObserver.observe(
+    $delivery,
+    { childList: true, subtree: true, characterData: true },
+  );
 
   async function initializeCheckout(data) {
     await initReCaptcha(0);
