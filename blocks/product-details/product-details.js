@@ -31,6 +31,7 @@ import { rootLink, fetchPlaceholders } from '../../scripts/commerce.js';
 
 // Initializers
 import { IMAGES_SIZES } from '../../scripts/initializers/pdp.js';
+import { addHoverMagnifier } from '../../scripts/theme.js';
 import '../../scripts/initializers/cart.js';
 import '../../scripts/initializers/wishlist.js';
 
@@ -137,8 +138,12 @@ export default async function decorate(block) {
 
     CarouselMainImage: (ctx) => {
       if (ctx.mediaType === 'image') {
+        // ctx is replaced by the wrapper, so the magnifier must live on the wrapper
+        const wrapper = document.createElement('div');
+        addHoverMagnifier(wrapper);
         tryRenderAemAssetsImage(ctx, {
           ...imageSlotConfig(ctx),
+          wrapper,
         });
       }
     },

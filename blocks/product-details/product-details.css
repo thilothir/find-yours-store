@@ -127,3 +127,25 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+.product-details__gallery .magnifier {
+  overflow: hidden;
+}
+
+.product-details__gallery .magnifier img {
+  transition: transform 0.15s ease-out;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .product-details__gallery .magnifier img {
+    transform: none !important;
+  }
+}
+
+/* Enlarge carousel dot tap targets to 24px without changing their look */
+.product-details__gallery .pdp-carousel__controls__button {
+  box-sizing: content-box;
+  padding: 7px;
+  background-clip: content-box;
+  background-origin: content-box;
+}
