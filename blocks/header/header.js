@@ -13,6 +13,7 @@ import {
   CUSTOMER_LOGIN_PATH,
 } from '../../scripts/commerce.js';
 
+import { createThemeToggle } from '../../scripts/theme.js';
 import renderSellerAssistedBuyingBanner from './renderSellerAssistedBuyingBanner.js';
 
 // media query match that indicates mobile/tablet width
@@ -406,6 +407,7 @@ export default async function decorate(block) {
   `);
 
   navTools.append(searchFragment);
+  navTools.append(createThemeToggle());
 
   const searchPanel = navTools.querySelector('.nav-search-panel');
   const searchButton = navTools.querySelector('.nav-search-button');

@@ -647,3 +647,52 @@ body.columns main > .section:empty {
 main[hidden] {
   display: none !important;
 }
+
+/* Dark theme: remap neutral/brand tokens */
+:root[data-theme='dark'],
+:root[data-theme='dark'] .dropin-design {
+  color-scheme: dark;
+
+  --color-brand-300: #b5b5b5;
+  --color-brand-500: #d6d6d6;
+  --color-brand-600: #e8e8e8;
+  --color-brand-700: #f5f5f5;
+  --color-neutral-50: #121212;
+  --color-neutral-100: #1a1a1a;
+  --color-neutral-200: #222;
+  --color-neutral-300: #333;
+  --color-neutral-400: #4a4a4a;
+  --color-neutral-500: #6b6b6b;
+  --color-neutral-600: #9a9a9a;
+  --color-neutral-700: #bdbdbd;
+  --color-neutral-800: #e0e0e0;
+  --color-neutral-900: #f5f5f5;
+  --color-positive-200: #1d2b1c;
+  --color-warning-200: #33261a;
+  --color-alert-200: #3a1f1f;
+  --color-informational-200: #1e2036;
+  --background-color: var(--color-neutral-50);
+}
+
+.nav-theme-toggle {
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  color: inherit;
+  width: 4rem;
+  height: 4rem;
+}
+
+/* Header icons are dark SVG backgrounds; invert them on the dark theme */
+:root[data-theme='dark'] header nav .nav-tools button.nav-cart-button,
+:root[data-theme='dark'] header nav .nav-tools button.nav-wishlist-button,
+:root[data-theme='dark'] header nav .nav-tools button.nav-search-button,
+:root[data-theme='dark'] header nav .nav-tools .nav-dropdown-button {
+  filter: invert(1);
+}
+
+:root[data-theme='dark'] header nav .nav-tools button.nav-cart-button[data-count]::after {
+  filter: invert(1);
+}

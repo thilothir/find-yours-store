@@ -95,3 +95,24 @@
     flex-basis: auto;
   }
 }
+
+.commerce-cart .cart__shipping-message {
+  margin: var(--spacing-small) 0;
+  padding: var(--spacing-xsmall) var(--spacing-small);
+  border-radius: var(--shape-border-radius-2);
+  background-color: var(--color-informational-200);
+  color: var(--color-neutral-900);
+  font: var(--type-body-2-strong-font);
+}
+
+.commerce-cart .cart__shipping-message::before {
+  content: '\1F69A  ';
+}
+
+.commerce-cart .cart__shipping-message--unlocked {
+  background-color: var(--color-positive-200);
+}
+
+.commerce-cart .cart__shipping-message--unlocked::after {
+  content: ' \2013  unlocked!';
+}

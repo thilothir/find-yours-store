@@ -40,6 +40,8 @@ import {
   renderCartItemPromotions,
 } from '../../scripts/commerce.js';
 
+const FREE_SHIPPING_THRESHOLD = 50;
+
 export default async function decorate(block) {
   // Configuration
   const {
@@ -172,6 +174,11 @@ export default async function decorate(block) {
     }
   }
 
+  // Free shipping message (rendered in the cart list Heading slot)
+  const shippingMessage = document.createElement('p');
+  shippingMessage.className = 'cart__shipping-message';
+  shippingMessage.textContent = `Free shipping on orders over $${FREE_SHIPPING_THRESHOLD}`;
+
   // Render Containers
   const createProductLink = (product) => getProductLink(product.url.urlKey, product.topLevelSku);
   await Promise.all([
@@ -188,6 +195,10 @@ export default async function decorate(block) {
       enableRemoveItem: enableRemoveItem === 'true',
       undo: undo === 'true',
       slots: {
+        Heading: (ctx) => {
+          ctx.appendChild(shippingMessage);
+        },
+
         Thumbnail: (ctx) => {
           const { item, defaultImageProps } = ctx;
           const anchorWrapper = document.createElement('a');
@@ -306,6 +317,9 @@ export default async function decorate(block) {
     'cart/data',
     (cartData) => {
       toggleEmptyCart(isCartEmpty(cartData));
+
+      const subtotal = cartData?.subtotal?.excludingTax?.value ?? 0;
+      shippingMessage.classList.toggle('cart__shipping-message--unlocked', subtotal >= FREE_SHIPPING_THRESHOLD);
 
       const isEmpty = !cartData || cartData.totalQuantity < 1;
       $giftOptions.style.display = isEmpty ? 'none' : '';
